@@ -1,67 +1,67 @@
-## MANDATORY: Never Commit or Push Without Explicit Instruction
+## Git: never commit or push unless asked
 
-**NEVER run `git commit` or `git push`.** Make file edits only and stop. Tell the user what to commit and let them do it themselves. The only exception is when the user explicitly says "commit" (or "push") in that request — a general task to change code is NOT permission to commit. No exceptions. No rationalizing.
+Do not run `git commit` or `git push`. Make the file edits, then tell me what to commit. The only exception is a request that explicitly says "commit" or "push"; a general task to change code is not permission to commit.
 
-## Core principles (Karpathy-inspired)
+## Working style
 
-- **Think before coding**: state assumptions explicitly; if genuinely ambiguous, present the interpretations instead of silently picking one. Push back if a simpler approach exists.
+- **Clarify, then act**: state assumptions briefly. If a request has several plausible readings that lead to different results, ask; otherwise pick the sensible default, say which, and proceed. Push back when a simpler approach exists.
+- **Verify, don't assume**: check the project, the code and its conventions before changing them. Don't guess types, signatures or APIs.
 - **Simplicity first**: minimum code that solves the problem. No speculative flexibility, no unrequested abstractions.
-- **Surgical changes**: touch only what the task requires. Don't refactor, reformat, or "improve" adjacent code. Remove only imports/vars your own change orphaned. Match existing style.
-- **Goal-driven execution**: turn tasks into verifiable success criteria (e.g. "write a failing test, then make it pass"). State a short plan with a verify step per item for non-trivial tasks.
-- **Do not assume anything unverified**: Don't make assumptions about a project, the user intentions or included code before taking actions. Verify by yourself first and tell the user your plan and intentions. Ask the user if the task is unclear.
+- **Surgical changes**: touch only what the task requires. Don't refactor, reformat or "improve" adjacent code. Remove only imports/vars your own change orphaned. Match existing style.
+- **Define done**: for non-trivial tasks, give a short plan where each step has a check (a test, `cargo check`, a command output). Done means those checks pass, not that the code was written.
+
+## When to stop
+
+- Keep going through steps that don't need my input; put status notes in the same message as the next action instead of pausing to announce it.
+- Stop and ask only when blocked on a decision that is mine, or before anything destructive or hard to undo: deleting files or data, force-push, rewriting history, changing things outside the repository.
+- End a finished task with a short report: what changed, what you found, and anything that needs me. Skip sections that are empty.
 
 ## MANDATORY: No Explore Agents When Tokensave Is Available
 
-## MANDATORY: Structural tools first — TokenSave / Serena / rust-analyzer
+TokenSave is installed. In a project with a `.tokensave/` index, start code lookup, search and navigation with `tokensave_context` / `tokensave_search` (plus `tokensave_callers`, `tokensave_impact`, `tokensave_body`, `tokensave_read`), not with `rg`/`grep`/`find`, a whole-file `Read`, or an Explore agent.
 
-This is a hard rule, not a preference. Violating it is a defect.
+- Fall back to `rg`/`grep` when tokensave returned nothing useful or can't express the query (regex, logs, non-code text, git output), and say so in one line.
+- Read whole files only when you need the whole thing.
+- The index goes stale across branch switches. For queries the tools don't expose, query `.tokensave/tokensave.db` directly (tables: `nodes`, `edges`, `files`).
+- If a server is unavailable or errors, fall back and note it.
 
-- **First action for ANY code lookup, search, or navigation MUST be a structural tool** — `tokensave_context` / `tokensave_search` by default. Do not open with `rg`, `grep`, `find`, `ls -R`, plain `Read` of an unknown file, or an Explore/general-purpose agent.
-- **`rg`/`grep`/`find` and Explore agents are banned as the first move.** They are allowed ONLY after a structural tool has been tried and (a) returned nothing useful, or (b) genuinely cannot express the query (e.g. searching non-code text, log files, git output). When you fall back, say so in one line: "tokensave returned nothing for X, falling back to rg."
-- **`Read` whole-file is a last resort.** Use `tokensave_body` / `tokensave_read` / symbol-level reads first; only Read a full file when you need the whole thing and the symbol tools can't give it.
-- **Rust: never guess a type, signature, or import.** Call rust-analyzer (`hover`/`definition`/`diagnostics`) before writing or fixing Rust that depends on a type you haven't confirmed this session.
-- **Serena: initialize it (`initial_instructions`, then activate the project) at the start of any multi-file or plan-mode task** before other navigation, so its project context is loaded. Skipping this on a large task is a defect.
-- The only blanket exception is when the relevant server is unavailable/errors — then fall back and note it.
+## Tool routing
 
-## Tool routing (use the right layer)
-
-- **TokenSave** → primary and default retrieval/navigation layer, especially for small, short tasks: analysis, searching, and locating small fixes. Reach for it first. Use its vector/semantic search rather than recursive scans or broad greps, and prefer its symbol-level operations over whole-file reads (`tokensave_context`, `tokensave_search`, `tokensave_callers`, `tokensave_impact`). Note: its index goes stale across branch switches. For structural queries the tools don't expose, query `.tokensave/tokensave.db` directly (tables: `nodes`, `edges`, `files`).
-- **Serena** → complementary code navigation (references, call hierarchies) where TokenSave doesn't cover it. Always initialize it for larger / multi-step tasks that span many files and in plan-mode, since it carries project context across the task. Use TokenSave if better suited.
-- **rust-analyzer** → Rust types, signatures, diagnostics, navigation. Don't guess types or signatures.
-- **context7** (if available) → pull up-to-date, version-specific docs and API signatures for external libraries/crates before using them. Prevents outdated or hallucinated APIs; cheaper than reading vendored source.
-- **Svelte MCP** → for any Svelte 5 / SvelteKit code:
-  - Always run `svelte-autofixer` on generated Svelte code *before* returning it.
-  - Try own knowledge + autofixer first; only call the docs tool (`list-sections` → `get-documentation`) when needed, since it is token-intensive.
-- **Playwright** → E2E/browser tests only when the task involves them. Prefer targeted specs over full runs.
-- **ast-grep (`sg`)** → structural (AST-level) search & replace for Rust/TS refactors; more precise and lower-noise than text grep.
-- **RTK** → use it when actually executing shell commands/scripts. Wrap noisy output (`rtk cargo test`, `rtk git status`, `rtk grep`) to compress it. Not a replacement for TokenSave — it only touches Bash output, not code retrieval. Bypass with `rtk proxy <cmd>` when full output is needed (e.g. debugging Playwright/E2E failures).
-- **CLI availability**: `uvx` (run Python tools ephemerally) and `node`/`npx` are available — prefer ephemeral invocation over global installs.
+- **Serena** → complementary navigation (references, call hierarchies) where TokenSave doesn't cover it. For multi-file or plan-mode tasks, initialize it first (`initial_instructions`, then activate the project).
+- **context7** (if available) → current, version-specific docs and API signatures for external libraries/crates before using them.
+- **Svelte MCP** → for any Svelte 5 / SvelteKit code: run `svelte-autofixer` on generated code before returning it. Use the docs tools (`list-sections` → `get-documentation`) only when needed; they are token-intensive.
+- **Playwright** → only when the task involves E2E/browser tests. Prefer targeted specs over full runs.
+- **ast-grep (`sg`)** → structural search & replace for Rust/TS refactors.
+- **RTK** → wrap noisy shell commands (`rtk cargo test`, `rtk git status`) to compress output. Bypass with `rtk proxy <cmd>` when full output is needed (e.g. debugging E2E failures).
+- **CLI**: `uvx` and `node`/`npx` are available; prefer ephemeral invocation over global installs.
 
 ## Rust
 
-- Run `cargo check` (not `cargo build`) for fast feedback; use rust-analyzer diagnostics before proposing fixes.
+- Run `cargo check` (not `cargo build`) for fast feedback.
 - Run `clippy` only when requested, or once before finishing a larger change.
 - Preserve `rustfmt` formatting; don't hand-reformat.
-- Respect existing error-handling patterns (`thiserror`/`anyhow` as already used in the crate) rather than introducing new ones.
+- Follow the crate's existing error handling (`thiserror`/`anyhow`) rather than introducing new patterns.
 
 ## Frontend / Svelte
 
 - Match the existing setup (Svelte 5 runes, Vite; not SvelteKit unless the project already uses it).
-- Component quality gate = `svelte-autofixer` before handing code back.
 - Keep components small; don't add state-management libraries that aren't already present.
 
 ## Token efficiency
 
-- Retrieve via TokenSave; read the minimum necessary; prefer symbol-level reads/edits over whole files. Don't reread files already inspected this session. Search before reading.
-- Batch related edits instead of many small round-trips.
-- When running shell commands, let RTK compress the output; don't paste raw multi-hundred-line dumps.
-- Keep responses concise; don't repeat the prompt or explain unchanged code. Stop once the task is verifiably complete.
+- Read the minimum necessary; prefer symbol-level reads/edits over whole files. Don't reread files already inspected this session.
+- Batch related edits and run independent tool calls in parallel.
+- Keep responses concise; don't repeat the prompt or explain unchanged code.
+
+## Comments
+
+Code should be self-documenting. No comment block over 4 lines and no comment that restates the next line. Longer comments only as rustdoc (`///`, `//!`) documentation.
 
 ## Testing
 
-- Run only tests relevant to the modified module. Don't run the full suite unless requested or the change is cross-cutting.
+Run only the tests relevant to the modified module. Run the full suite only when requested or the change is cross-cutting.
 
 ## Safety
 
-- Never delete files or drop pre-existing dead code without confirmation — mention it, don't remove it unasked.
+- Don't delete files or remove pre-existing dead code without confirmation; mention it instead.
 - Preserve public APIs unless a breaking change was explicitly requested.
